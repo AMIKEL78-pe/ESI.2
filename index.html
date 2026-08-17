@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluador de Riesgo Sismorresistente</title>
+<style>
+  :root{
+    /* Paleta oficial COSEINCO: navy corporativo + azul "torre" a dos tonos */
+    --navy:#152c47;
+    --navy-2:#1d3a5c;
+    --blue:#2e86ff;
+    --blue-2:#4fa8ff;
+    --bg:#f4f7fb;
+    --panel:#ffffff;
+    --panel-2:#eef3f9;
+    --line:#dbe4f0;
+    --ink:#152c47;
+    --ink-dim:#5b6c85;
+    --accent:#2e86ff;
+    --accent-2:#4fa8ff;
+    --ok:#1f9d63;
+    --warn:#d69a1f;
+    --bad:#d9662b;
+    --crit:#d43a58;
+    --radius:14px;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1100px 560px at 12% -12%, rgba(46,134,255,.10) 0%, transparent 60%),
+      radial-gradient(900px 480px at 100% 0%, rgba(21,44,71,.07) 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    padding:32px 18px 64px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+  header.top{text-align:center;margin-bottom:34px;}
+  header.top .logo-mark{
+    display:inline-flex;align-items:flex-end;gap:3px;height:26px;margin-bottom:14px;
+  }
+  header.top .logo-mark span{width:6px;border-radius:2px;background:linear-gradient(180deg, var(--blue-2), var(--blue));}
+  header.top .logo-mark span:nth-child(1){height:16px;}
+  header.top .logo-mark span:nth-child(2){height:26px;}
+  header.top .eyebrow{
+    letter-spacing:.14em;text-transform:uppercase;font-size:12px;
+    color:var(--blue);font-weight:800;margin-bottom:10px;
+  }
+  header.top h1{font-size:clamp(26px,4vw,38px);margin:0 0 8px;font-weight:800;letter-spacing:-.01em;}
+  header.top p{color:var(--ink-dim);max-width:560px;margin:0 auto;font-size:15px;line-height:1.5;}
+
+  /* ---- Selector de perfil ---- */
+  .profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:28px;}
+  @media (max-width:680px){.profile-grid{grid-template-columns:1fr;}}
+  .profile-card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:26px 22px;cursor:pointer;text-align:left;transition:border-color .18s, transform .18s, box-shadow .18s;
+    position:relative; overflow:hidden;
+    box-shadow:0 1px 2px rgba(21,44,71,.04);
+  }
+  .profile-card::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:4px;
+    background:linear-gradient(180deg, var(--blue-2), var(--navy));
+  }
+  .profile-card:hover{border-color:var(--blue);transform:translateY(-2px);box-shadow:0 8px 20px rgba(21,44,71,.09);}
+  .profile-card .tag{
+    display:inline-block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+    padding:4px 10px;border-radius:999px;background:var(--panel-2);color:var(--navy-2);font-weight:700;margin-bottom:14px;
+  }
+  .profile-card h3{margin:0 0 8px;font-size:19px;color:var(--navy);}
+  .profile-card p{margin:0;color:var(--ink-dim);font-size:13.5px;line-height:1.5;}
+  .profile-card .go{
+    margin-top:16px;font-size:13px;color:var(--blue);font-weight:700;
+  }
+  .profile-card.b2b .tag{background:rgba(21,44,71,.08);color:var(--navy);}
+  .profile-card.b2b::before{background:linear-gradient(180deg, var(--navy-2), var(--navy));}
+  .profile-card.b2b .go{color:var(--navy-2);}
+
+  /* ---- Contenedor app ---- */
+  .app{display:none;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:0;overflow:hidden;box-shadow:0 1px 2px rgba(21,44,71,.04);}
+  .app.active{display:block;}
+  .app-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 22px;border-bottom:1px solid var(--line);background:var(--navy);
+  }
+  .app-head .badge{font-size:12px;color:#bcd2ef;font-weight:600;letter-spacing:.02em;}
+  .back-btn{
+    background:none;border:1px solid rgba(255,255,255,.25);color:#dbe7f7;
+    padding:6px 12px;border-radius:8px;font-size:12.5px;cursor:pointer;
+  }
+  .back-btn:hover{color:#fff;border-color:var(--blue-2);}
+
+  /* ---- Progreso wizard ---- */
+  .steps-bar{display:flex;gap:6px;padding:16px 22px 0;}
+  .steps-bar .dot{flex:1;height:4px;border-radius:2px;background:var(--line);}
+  .steps-bar .dot.done{background:var(--blue);}
+  .steps-bar .dot.current{background:var(--navy-2);}
+
+  .step{padding:22px;display:none;}
+  .step.active{display:block;}
+  .step h2{margin:0 0 4px;font-size:20px;}
+  .step .sub{color:var(--ink-dim);font-size:13.5px;margin:0 0 20px;}
+
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:13px;color:var(--ink-dim);margin-bottom:6px;font-weight:600;}
+  .field input[type=text], .field input[type=number], .field select{
+    width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    padding:11px 12px;border-radius:9px;font-size:14px;
+  }
+  .field input:focus, .field select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(46,134,255,.14);}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  @media (max-width:560px){.grid-2{grid-template-columns:1fr;}}
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;
+    background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:12px 14px;margin-bottom:10px;}
+  .toggle-row span{font-size:13.5px;}
+  .switch{position:relative;width:42px;height:24px;flex-shrink:0;}
+  .switch input{opacity:0;width:0;height:0;}
+  .switch .slider{position:absolute;inset:0;background:#c4d0e0;border-radius:999px;cursor:pointer;transition:.2s;}
+  .switch .slider:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 2px rgba(21,44,71,.25);}
+  .switch input:checked + .slider{background:var(--blue);}
+  .switch input:checked + .slider:before{transform:translateX(18px);}
+
+  .upload-zone{
+    border:1.5px dashed #b7c7dd;border-radius:12px;padding:26px;text-align:center;
+    cursor:pointer;background:var(--panel-2);transition:border-color .15s;
+  }
+  .upload-zone:hover{border-color:var(--blue);}
+  .upload-zone p{margin:6px 0 0;color:var(--ink-dim);font-size:13px;}
+  #thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+  #thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);}
+
+  .map-fake{
+    height:150px;border-radius:12px;border:1px solid var(--line);
+    background:
+      linear-gradient(135deg, rgba(46,134,255,.10), rgba(21,44,71,.05)),
+      repeating-linear-gradient(0deg, transparent, transparent 18px, rgba(21,44,71,.025) 19px),
+      repeating-linear-gradient(90deg, transparent, transparent 18px, rgba(21,44,71,.025) 19px);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;
+    color:var(--ink-dim);font-size:12.5px;margin-top:6px;
+  }
+  .map-fake b{color:var(--blue);font-size:13px;}
+
+  .nav-row{display:flex;justify-content:space-between;margin-top:24px;}
+  .btn{
+    border:none;padding:11px 20px;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;
+    background:linear-gradient(135deg, var(--blue-2), var(--blue));color:#fff;transition:filter .15s, transform .1s;
+    box-shadow:0 2px 8px rgba(46,134,255,.28);
+  }
+  .btn:hover{filter:brightness(1.06);}
+  .btn:active{transform:scale(.98);}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--navy-2);box-shadow:none;}
+  .btn.ghost:hover{color:var(--navy);border-color:var(--blue);}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+
+  /* ---- Resultado ---- */
+  .result-grid{display:grid;grid-template-columns:220px 1fr;gap:24px;}
+  @media (max-width:640px){.result-grid{grid-template-columns:1fr;}}
+  .semaforo{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:12px;
+    padding:20px;text-align:center;
+  }
+  .semaforo .ring{
+    width:130px;height:130px;border-radius:50%;margin:0 auto 12px;
+    display:flex;align-items:center;justify-content:center;flex-direction:column;
+    border:8px solid var(--line);background:var(--panel);
+  }
+  .semaforo .ring b{font-size:26px;line-height:1;}
+  .semaforo .ring span{font-size:10.5px;color:var(--ink-dim);margin-top:4px;}
+  .semaforo .label{font-weight:800;font-size:16px;margin-top:4px;letter-spacing:.02em;}
+  .semaforo .sub{font-size:12px;color:var(--ink-dim);margin-top:4px;}
+
+  .panel-block{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:18px 18px 8px;margin-bottom:16px;}
+  .panel-block h4{margin:0 0 12px;font-size:14px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.06em;}
+
+  .factor-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;}
+  .factor-row:last-child{border-bottom:none;}
+  .factor-row .impact{font-size:11px;padding:2px 8px;border-radius:999px;font-weight:700;}
+  .impact.up{background:rgba(230,61,92,.15);color:var(--crit);}
+  .impact.down{background:rgba(47,191,113,.15);color:var(--ok);}
+
+  #chart-wrap{width:100%;overflow-x:auto;}
+  .reco{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:13.5px;line-height:1.6;color:var(--ink-dim);}
+  .reco b{color:var(--ink);}
+
+  .cta-row{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="logo-mark"><span></span><span></span></div>
+    <div class="eyebrow">COSEINCO · Plataforma de Riesgo Sismorresistente</div>
+    <h1>¿Qué tan preparada está tu edificación?</h1>
+    <p>Elige el módulo según tu perfil. La evaluación Express usa IA para una estimación rápida sin planos; la Avanzada está diseñada para peritos e ingenieros con datos de ensayos.</p>
+  </header>
+
+  <!-- SELECTOR DE PERFIL -->
+  <div class="profile-grid" id="profile-selector">
+    <div class="profile-card b2c" onclick="goToApp('b2c')">
+      <span class="tag">Módulo 1 · B2C</span>
+      <h3>Usuario Hogar / Express</h3>
+      <p>No tengo planos ni datos técnicos. Quiero una estimación rápida con fotos, ubicación y datos básicos de mi vivienda.</p>
+      <div class="go">Iniciar evaluación express →</div>
+    </div>
+    <div class="profile-card b2b" onclick="goToApp('b2b')">
+      <span class="tag">Módulo 2 · B2B</span>
+      <h3>Empresa / Perito Técnico</h3>
+      <p>Cuento con ensayos de materiales, planos y quiero un análisis estructural con cortante basal, rigidez y deriva de piso.</p>
+      <div class="go">Ir al panel técnico →</div>
+    </div>
+  </div>
+
+  <!-- APP B2C -->
+  <div class="app" id="app-b2c">
+    <div class="app-head">
+      <div class="badge">Módulo 1 · Evaluación Express por IA</div>
+      <button class="back-btn" onclick="backToSelector()">← Cambiar de perfil</button>
+    </div>
+
+    <div class="steps-bar" id="steps-bar"></div>
+
+    <!-- Paso 1: datos generales -->
+    <div class="step active" data-step="1">
+      <h2>Datos generales</h2>
+      <p class="sub">Información básica de tu edificación. No necesitas ser exacto, solo aproximado.</p>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>Año aproximado de construcción</label>
+          <input type="number" id="anio" placeholder="Ej: 2005" min="1940" max="2026">
+        </div>
+        <div class="field">
+          <label>Número de pisos</label>
+          <input type="number" id="pisos" placeholder="Ej: 2" min="1" max="20">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Tipo de uso principal</label>
+        <select id="uso">
+          <option value="vivienda">Vivienda</option>
+          <option value="comercio">Comercio</option>
+          <option value="mixto">Mixto (vivienda-comercio)</option>
+          <option value="institucional">Institucional / Educativo</option>
+        </select>
+      </div>
+
+      <div class="toggle-row">
+        <span>La construcción fue autoconstrucción (sin ingeniero)</span>
+        <label class="switch"><input type="checkbox" id="autoconstruccion"><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Tuvo supervisión técnica durante la obra</span>
+        <label class="switch"><input type="checkbox" id="supervision"><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Tiene una forma irregular (volados, forma en L, piso libre en la base)</span>
+        <label class="switch"><input type="checkbox" id="irregular"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <!-- Paso 2: ubicación -->
+    <div class="step" data-step="2">
+      <h2>Ubicación de la edificación</h2>
+      <p class="sub">Usamos tu ubicación para cruzarla con datos de aceleración sísmica del suelo (PGA) de la zona.</p>
+
+      <div class="field">
+        <label>Dirección o referencia</label>
+        <input type="text" id="direccion" placeholder="Ej: Av. La Marina 123, San Miguel, Lima">
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>Latitud</label>
+          <input type="text" id="lat" placeholder="-12.0464">
+        </div>
+        <div class="field">
+          <label>Longitud</label>
+          <input type="text" id="lng" placeholder="-77.0428">
+        </div>
+      </div>
+
+      <button class="btn ghost" type="button" onclick="usarGPS()">📍 Usar mi ubicación actual</button>
+
+      <div class="map-fake" id="map-preview">
+        <b id="pga-preview">PGA estimado: —</b>
+        <span>El mapa interactivo (Leaflet/Mapbox) se integra aquí en producción</span>
+      </div>
+
+      <div class="field" style="margin-top:14px;">
+        <label>Tipo de suelo / ladera aproximado</label>
+        <select id="suelo">
+          <option value="rigido">Suelo rígido / roca (S0)</option>
+          <option value="intermedio" selected>Suelo intermedio (S1)</option>
+          <option value="blando">Suelo blando (S2)</option>
+          <option value="muy_blando">Suelo muy blando / relleno (S3)</option>
+          <option value="ladera">Ladera / pendiente pronunciada</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Paso 3: fotos -->
+    <div class="step" data-step="3">
+      <h2>Carga de fotografías</h2>
+      <p class="sub">Sube hasta 5 fotos: fachada completa, columnas visibles y cualquier grieta o daño. La IA analizará patologías visibles.</p>
+
+      <div class="upload-zone" onclick="document.getElementById('file-input').click()">
+        <div style="font-size:26px;">📷</div>
+        <p><b>Toca para subir fotos</b><br>fachada, columnas, grietas, suelo</p>
+      </div>
+      <input type="file" id="file-input" accept="image/*" multiple style="display:none" onchange="handleFiles(event)">
+      <div id="thumbs"></div>
+      <p class="sub" id="foto-status" style="margin-top:10px;">0 fotos cargadas</p>
+    </div>
+
+    <!-- Paso 4: resultado -->
+    <div class="step" data-step="4">
+      <h2>Reporte de vulnerabilidad sismorresistente</h2>
+      <p class="sub">Estimación generada a partir de los datos ingresados. Esto no reemplaza una evaluación técnica en sitio.</p>
+
+      <div class="result-grid">
+        <div class="semaforo">
+          <div class="ring" id="ring">
+            <b id="score-num">--</b>
+            <span>ÍNDICE</span>
+          </div>
+          <div class="label" id="risk-label">—</div>
+          <div class="sub" id="risk-sub">Completa el formulario para ver tu resultado</div>
+        </div>
+
+        <div>
+          <div class="panel-block">
+            <h4>Factores considerados</h4>
+            <div id="factores-list"></div>
+          </div>
+
+          <div class="panel-block">
+            <h4>Probabilidad de daño según magnitud del sismo</h4>
+            <div id="chart-wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="reco" id="recomendacion" style="margin-top:16px;"></div>
+
+      <div class="cta-row">
+        <button class="btn ghost" type="button" onclick="reiniciar()">↺ Nueva evaluación</button>
+        <button class="btn" type="button" onclick="alert('En producción: abre formulario de contacto con especialista COSEINCO')">Contactar con un especialista</button>
+      </div>
+    </div>
+
+    <!-- Navegación -->
+    <div class="nav-row" id="nav-row" style="padding:0 22px 22px;">
+      <button class="btn ghost" id="btn-prev" onclick="prevStep()">← Atrás</button>
+      <button class="btn" id="btn-next" onclick="nextStep()">Continuar →</button>
+    </div>
+  </div>
+
+  <!-- APP B2B (placeholder de navegación, fuera del alcance de este entregable) -->
+  <div class="app" id="app-b2b">
+    <div class="app-head">
+      <div class="badge">Módulo 2 · Evaluación Avanzada e In Situ</div>
+      <button class="back-btn" onclick="backToSelector()">← Cambiar de perfil</button>
+    </div>
+    <div style="padding:40px 22px;text-align:center;color:var(--ink-dim);">
+      <p>El panel técnico B2B (ensayos de materiales, cortante basal, rigidez lateral, exportación PDF) se define en el <b style="color:var(--ink)">Módulo 2</b> del roadmap — Fase 2 del proyecto.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   NAVEGACIÓN ENTRE PERFILES
+   ========================================================= */
+function goToApp(tipo){
+  document.getElementById('profile-selector').style.display = 'none';
+  document.getElementById('app-' + tipo).classList.add('active');
+}
+function backToSelector(){
+  document.getElementById('app-b2c').classList.remove('active');
+  document.getElementById('app-b2b').classList.remove('active');
+  document.getElementById('profile-selector').style.display = 'grid';
+}
+
+/* =========================================================
+   WIZARD B2C
+   ========================================================= */
+const TOTAL_STEPS = 4;
+let currentStep = 1;
+let fotosCargadas = 0;
+let patologiasDetectadas = []; // simulación de salida del modelo de visión
+
+function renderStepsBar(){
+  const bar = document.getElementById('steps-bar');
+  bar.innerHTML = '';
+  for(let i=1;i<=TOTAL_STEPS;i++){
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (i < currentStep ? ' done' : i === currentStep ? ' current' : '');
+    bar.appendChild(dot);
+  }
+}
+
+function showStep(n){
+  document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+  document.querySelector(`.step[data-step="${n}"]`).classList.add('active');
+  renderStepsBar();
+
+  document.getElementById('btn-prev').style.visibility = n === 1 ? 'hidden' : 'visible';
+  const nextBtn = document.getElementById('btn-next');
+  if(n === TOTAL_STEPS){
+    document.getElementById('nav-row').style.display = 'none';
+    calcularVulnerabilidad();
+  } else {
+    document.getElementById('nav-row').style.display = 'flex';
+    nextBtn.textContent = n === TOTAL_STEPS - 1 ? 'Generar reporte →' : 'Continuar →';
+  }
+}
+
+function nextStep(){
+  if(!validarPaso(currentStep)) return;
+  if(currentStep < TOTAL_STEPS){
+    currentStep++;
+    showStep(currentStep);
+  }
+}
+function prevStep(){
+  if(currentStep > 1){
+    currentStep--;
+    showStep(currentStep);
+  }
+}
+
+function validarPaso(n){
+  if(n === 1){
+    const anio = document.getElementById('anio').value;
+    const pisos = document.getElementById('pisos').value;
+    if(!anio || !pisos){
+      alert('Ingresa al menos el año de construcción y el número de pisos.');
+      return false;
+    }
+  }
+  return true;
+}
+
+/* Geolocalización simulada: en producción esto llamaría a un servicio
+   de PGA por coordenadas (ej. capas de peligro sísmico del CISMID/USGS) */
+function usarGPS(){
+  if(!navigator.geolocation){
+    alert('Tu navegador no soporta geolocalización.');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(pos => {
+    document.getElementById('lat').value = pos.coords.latitude.toFixed(4);
+    document.getElementById('lng').value = pos.coords.longitude.toFixed(4);
+    actualizarPGA();
+  }, () => alert('No se pudo obtener tu ubicación. Ingrésala manualmente.'));
+}
+
+document.getElementById('lat').addEventListener('input', actualizarPGA);
+document.getElementById('lng').addEventListener('input', actualizarPGA);
+
+function actualizarPGA(){
+  const lat = parseFloat(document.getElementById('lat').value);
+  // Simulación: en producción se consulta una capa de peligro sísmico real.
+  // Aquí solo generamos un valor plausible y estable a partir de la latitud.
+  if(isNaN(lat)){
+    document.getElementById('pga-preview').textContent = 'PGA estimado: —';
+    return;
+  }
+  const pga = (0.35 + Math.abs(Math.sin(lat)) * 0.25).toFixed(2);
+  document.getElementById('pga-preview').textContent = `PGA estimado: ${pga} g (simulado)`;
+}
+
+/* Carga de fotos + simulación de detección de patologías por visión artificial */
+function handleFiles(e){
+  const files = Array.from(e.target.files).slice(0, 5);
+  const thumbs = document.getElementById('thumbs');
+  thumbs.innerHTML = '';
+  patologiasDetectadas = [];
+  fotosCargadas = files.length;
+
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = document.createElement('img');
+      img.src = ev.target.result;
+      thumbs.appendChild(img);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Simulación determinística de detección (en producción: TensorFlow.js / API de visión)
+  const posibles = ['humedad', 'fierros expuestos', 'grieta diagonal', 'discontinuidad de muros'];
+  files.forEach((f, i) => {
+    if(i % 2 === 0) patologiasDetectadas.push(posibles[i % posibles.length]);
+  });
+
+  document.getElementById('foto-status').textContent =
+    `${fotosCargadas} foto(s) cargada(s)` +
+    (patologiasDetectadas.length ? ` · Patologías detectadas: ${patologiasDetectadas.join(', ')}` : '');
+}
+
+/* =========================================================
+   MOTOR DE ESTIMACIÓN DE VULNERABILIDAD (simulación IA)
+   Basado en un índice ponderado 0-100 (100 = máxima vulnerabilidad)
+   inspirado en metodología RVS / FEMA P-154 simplificada.
+   ========================================================= */
+function calcularVulnerabilidad(){
+  const anio = parseInt(document.getElementById('anio').value) || 2000;
+  const pisos = parseInt(document.getElementById('pisos').value) || 1;
+  const auto = document.getElementById('autoconstruccion').checked;
+  const supervision = document.getElementById('supervision').checked;
+  const irregular = document.getElementById('irregular').checked;
+  const suelo = document.getElementById('suelo').value;
+  const lat = parseFloat(document.getElementById('lat').value);
+  const pga = isNaN(lat) ? 0.40 : (0.35 + Math.abs(Math.sin(lat)) * 0.25);
+
+  let score = 20; // base
+  const factores = [];
+
+  // Antigüedad (normativa sismorresistente peruana relevante desde 1997/2003/2018)
+  if(anio < 1997){ score += 22; factores.push(['Construida antes de norma E.030 vigente (1997)', 'up']); }
+  else if(anio < 2018){ score += 10; factores.push(['Construida antes de la última actualización E.030 (2018)', 'up']); }
+  else { factores.push(['Construida bajo normativa sismorresistente reciente', 'down']); }
+
+  // Altura
+  if(pisos >= 5){ score += 14; factores.push(['5+ pisos: mayor demanda sísmica y esbeltez', 'up']); }
+  else if(pisos >= 3){ score += 7; factores.push(['3-4 pisos: densidad de muros más exigente', 'up']); }
+  else { factores.push(['1-2 pisos: menor esbeltez estructural', 'down']); }
+
+  // Autoconstrucción / supervisión
+  if(auto && !supervision){ score += 18; factores.push(['Autoconstrucción sin supervisión técnica', 'up']); }
+  else if(auto && supervision){ score += 6; factores.push(['Autoconstrucción con supervisión técnica parcial', 'up']); }
+  else if(supervision){ factores.push(['Contó con supervisión técnica profesional', 'down']); }
+
+  // Irregularidad geométrica
+  if(irregular){ score += 14; factores.push(['Configuración irregular (piso blando / volados / forma en L)', 'up']); }
+
+  // Suelo
+  const sueloScore = {rigido:-5, intermedio:0, blando:8, muy_blando:14, ladera:12};
+  score += sueloScore[suelo] ?? 0;
+  const sueloTexto = {
+    rigido:['Suelo rígido: amplifica menos la señal sísmica', 'down'],
+    intermedio:['Suelo intermedio: amplificación moderada', 'up'],
+    blando:['Suelo blando: amplifica la aceleración sísmica', 'up'],
+    muy_blando:['Suelo muy blando / relleno: alta amplificación', 'up'],
+    ladera:['Ubicación en ladera: riesgo geotécnico adicional', 'up']
+  };
+  factores.push(sueloTexto[suelo]);
+
+  // PGA de la zona
+  score += (pga - 0.4) * 40;
+
+  // Patologías visibles detectadas por IA
+  if(patologiasDetectadas.length >= 2){ score += 12; factores.push(['Múltiples patologías visibles detectadas en fotos', 'up']); }
+  else if(patologiasDetectadas.length === 1){ score += 6; factores.push(['Patología visible detectada en fotos', 'up']); }
+  else if(fotosCargadas > 0){ factores.push(['No se detectaron patologías visibles en las fotos', 'down']); }
+
+  score = Math.max(5, Math.min(98, Math.round(score)));
+
+  pintarResultado(score, factores);
+}
+
+function pintarResultado(score, factores){
+  const ring = document.getElementById('ring');
+  const label = document.getElementById('risk-label');
+  const sub = document.getElementById('risk-sub');
+  const reco = document.getElementById('recomendacion');
+
+  let nivel, color, texto, recoTexto;
+  if(score < 30){ nivel='BAJO'; color='var(--ok)'; texto='Vulnerabilidad baja'; recoTexto='Tu edificación muestra indicadores favorables. Se recomienda mantenimiento preventivo y una revisión visual periódica.'; }
+  else if(score < 55){ nivel='MEDIO'; color='var(--warn)'; texto='Vulnerabilidad media'; recoTexto='Existen factores de riesgo moderados. Se recomienda una evaluación técnica en sitio para descartar mecanismos de falla frágil.'; }
+  else if(score < 78){ nivel='ALTO'; color='var(--bad)'; texto='Vulnerabilidad alta'; recoTexto='Se detectaron múltiples factores de riesgo relevantes. Se recomienda contactar a un especialista para una evaluación estructural detallada (Módulo B2B) antes de intervenir la edificación.'; }
+  else { nivel='CRÍTICO'; color='var(--crit)'; texto='Vulnerabilidad crítica'; recoTexto='Los indicadores sugieren un riesgo crítico ante un sismo severo. Se recomienda evaluación técnica prioritaria y, de ser necesario, desocupación preventiva de áreas críticas mientras se realiza el diagnóstico.'; }
+
+  ring.style.borderColor = color;
+  document.getElementById('score-num').textContent = score;
+  document.getElementById('score-num').style.color = color;
+  label.textContent = texto;
+  label.style.color = color;
+  sub.textContent = `Nivel de riesgo: ${nivel}`;
+
+  const factList = document.getElementById('factores-list');
+  factList.innerHTML = '';
+  factores.filter(Boolean).forEach(([txt, dir]) => {
+    const row = document.createElement('div');
+    row.className = 'factor-row';
+    row.innerHTML = `<span>${txt}</span><span class="impact ${dir}">${dir === 'up' ? '↑ riesgo' : '↓ riesgo'}</span>`;
+    factList.appendChild(row);
+  });
+
+  reco.innerHTML = `<b>Recomendación:</b> ${recoTexto}`;
+
+  dibujarGraficoResistencia(score);
+}
+
+/* =========================================================
+   GRÁFICO SVG NATIVO: probabilidad de daño por magnitud
+   (sin dependencias externas — evita bloqueos de CDN corporativo)
+   ========================================================= */
+function dibujarGraficoResistencia(score){
+  const magnitudes = [
+    {mw: 6.5, factor: 0.55},
+    {mw: 7.5, factor: 0.80},
+    {mw: 8.5, factor: 1.05}
+  ];
+  const W = 560, H = 200, padL = 40, padB = 30, padT = 16, barW = 90, gap = 60;
+
+  const bars = magnitudes.map((m, i) => {
+    let prob = Math.min(97, Math.round(score * m.factor));
+    const x = padL + i * (barW + gap);
+    const barH = (prob / 100) * (H - padT - padB);
+    const y = H - padB - barH;
+    let color = prob < 30 ? 'var(--ok)' : prob < 55 ? 'var(--warn)' : prob < 78 ? 'var(--bad)' : 'var(--crit)';
+    return {x, y, barH, prob, mw: m.mw, color};
+  });
+
+  const svgBars = bars.map(b => `
+    <rect x="${b.x}" y="${b.y}" width="${barW}" height="${b.barH}" rx="6" fill="${b.color}" opacity="0.85"/>
+    <text x="${b.x + barW/2}" y="${b.y - 8}" text-anchor="middle" fill="var(--navy)" font-size="14" font-weight="700">${b.prob}%</text>
+    <text x="${b.x + barW/2}" y="${H - padB + 20}" text-anchor="middle" fill="var(--ink-dim)" font-size="12.5">${b.mw} Mw</text>
+  `).join('');
+
+  const gridLines = [0,25,50,75,100].map(v => {
+    const y = H - padB - (v/100)*(H-padT-padB);
+    return `<line x1="${padL - 8}" y1="${y}" x2="${padL + 3*(barW+gap) - gap}" y2="${y}" stroke="var(--line)" stroke-width="1"/>
+            <text x="${padL - 14}" y="${y+4}" text-anchor="end" fill="var(--ink-dim)" font-size="10.5">${v}%</text>`;
+  }).join('');
+
+  document.getElementById('chart-wrap').innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;min-width:340px;">
+      ${gridLines}
+      ${svgBars}
+    </svg>
+    <p style="color:var(--ink-dim);font-size:11.5px;margin:6px 2px 0;">
+      Probabilidad estimada de daño estructural relevante, según el índice de vulnerabilidad calculado y la magnitud del evento (Mw).
+    </p>
+  `;
+}
+
+function reiniciar(){
+  currentStep = 1;
+  fotosCargadas = 0;
+  patologiasDetectadas = [];
+  document.getElementById('thumbs').innerHTML = '';
+  document.getElementById('foto-status').textContent = '0 fotos cargadas';
+  showStep(1);
+}
+
+/* Init */
+showStep(1);
+</script>
+</body>
+</html>
